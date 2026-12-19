@@ -27,8 +27,8 @@ namespace ProperSave.SaveData
                 data.chests.Add(new ChestStateData
                 {
                     key = GetObjectKey(chest),
-                    currentPickup = (int)chest.currentPickup,
-                    hasRolledPickup = chest.HasRolledPickup(),
+                    currentPickup = (int)chest.currentPickup.pickupIndex,
+                    hasRolledPickup = chest.currentPickup.isValid,
                     isChestOpened = chest.isChestOpened,
                     isChestReset = chest.isChestReset,
                     available = purchase == null || purchase.available,
@@ -60,7 +60,7 @@ namespace ProperSave.SaveData
 
                 if (state.hasRolledPickup)
                 {
-                    chest.currentPickup = (PickupIndex)state.currentPickup;
+                    chest.currentPickup = UniquePickup.WithPickupIndex((PickupIndex)state.currentPickup);
                 }
                 chest.isChestOpened = state.isChestOpened;
                 chest.isChestReset = state.isChestReset;
@@ -145,7 +145,7 @@ namespace ProperSave.SaveData
 
         public int kind;
         public string key;
-        public float interactableCredit;
+        public int interactableCredit;
         public float monsterCredit;
         public float refundedMonsterCredit;
         public float totalCreditsSpent;
@@ -190,7 +190,7 @@ namespace ProperSave.SaveData
         internal void Apply(SceneDirector director)
         {
             director.interactableCredit = interactableCredit;
-            director.monsterCredit = monsterCredit;
+            director.monsterCredit = (int)monsterCredit;
         }
 
         internal void Apply(CombatDirector director)
