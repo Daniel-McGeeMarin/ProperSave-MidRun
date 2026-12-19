@@ -5,6 +5,8 @@ using RoR2.Stats;
 using System;
 using System.Collections.Generic;
 using System.Runtime.Serialization;
+using System.Collections;
+using UnityEngine;
 
 namespace ProperSave.SaveData
 {
@@ -17,6 +19,7 @@ namespace ProperSave.SaveData
         public float lunarCoinChanceMultiplier;
         public BodyIndex preferredBodyIndex;
         public CharacterMasterData master;
+        public PlayerPositionData position;
 
         internal static PlayerData Create(PlayerCharacterMasterController player, LostNetworkUser lostNetworkUser = null)
         {
@@ -39,6 +42,11 @@ namespace ProperSave.SaveData
 
 
             data.master = CharacterMasterData.Create(player.master);
+            var body = player.master.GetBody();
+            if (body)
+            {
+                data.position = PlayerPositionData.Create(body);
+            }
 
             var stats = player.GetComponent<PlayerStatsComponent>().currentStats;
             for (var i = 0; i < stats.fields.Length; i++)
@@ -70,6 +78,10 @@ namespace ProperSave.SaveData
             }
 
             master.LoadMaster(player.master, false);
+            if (position != null)
+            {
+                ApplyPosition(player.master, position);
+            }
 
             player.masterController.lunarCoinChanceMultiplier = lunarCoinChanceMultiplier;
             var stats = player.masterController.GetComponent<PlayerStatsComponent>().currentStats;
@@ -116,6 +128,10 @@ namespace ProperSave.SaveData
             data.lunarCoinChanceMultiplier = reader.ReadSingle();
             data.preferredBodyIndex = SharedIndexHelpers.ResolveBody(version > 1 ? reader.ReadPackedInt32() : reader.ReadInt32(), context);
             data.master = CharacterMasterData.Read(context);
+            if (version > 3)
+            {
+                data.position = PlayerPositionData.Read(context);
+            }
 
             return data;
         }
@@ -138,6 +154,94 @@ namespace ProperSave.SaveData
             writer.Write(lunarCoinChanceMultiplier);
             writer.WritePacked(SharedIndexHelpers.FromBody(preferredBodyIndex, context));
             master.Write(context);
+            (position ?? new PlayerPositionData()).Write(context);
+        }
+
+        private static void ApplyPosition(CharacterMaster master, PlayerPositionData position)
+        {
+            var body = master.GetBody();
+            if (body)
+            {
+                position.Apply(body);
+                return;
+            }
+
+            ProperSavePlugin.Instance.StartCoroutine(ApplyPositionWhenReady(master, position));
+        }
+
+        private static IEnumerator ApplyPositionWhenReady(CharacterMaster master, PlayerPositionData position)
+        {
+            for (var i = 0; i < 60; i++)
+            {
+                var body = master.GetBody();
+                if (body)
+                {
+                    position.Apply(body);
+                    yield break;
+                }
+                yield return null;
+            }
+        }
+    }
+
+    public class PlayerPositionData
+    {
+        public float x;
+        public float y;
+        public float z;
+        public float rotationX;
+        public float rotationY;
+        public float rotationZ;
+        public float rotationW = 1f;
+
+        internal static PlayerPositionData Create(CharacterBody body)
+        {
+            var position = body.transform.position;
+            var rotation = body.transform.rotation;
+            return new PlayerPositionData
+            {
+                x = position.x,
+                y = position.y,
+                z = position.z,
+                rotationX = rotation.x,
+                rotationY = rotation.y,
+                rotationZ = rotation.z,
+                rotationW = rotation.w,
+            };
+        }
+
+        internal void Apply(CharacterBody body)
+        {
+            var position = new Vector3(x, y, z);
+            TeleportHelper.TeleportBody(body, position);
+            body.transform.rotation = new Quaternion(rotationX, rotationY, rotationZ, rotationW);
+        }
+
+        internal static PlayerPositionData Read(ReaderContext context)
+        {
+            var reader = context.Reader;
+            return new PlayerPositionData
+            {
+                x = reader.ReadSingle(),
+                y = reader.ReadSingle(),
+                z = reader.ReadSingle(),
+                rotationX = reader.ReadSingle(),
+                rotationY = reader.ReadSingle(),
+                rotationZ = reader.ReadSingle(),
+                rotationW = reader.ReadSingle(),
+            };
+        }
+
+        internal void Write(WriterContext context)
+        {
+            var writer = context.Writer;
+            writer.Write(x);
+            writer.Write(y);
+            writer.Write(z);
+            writer.Write(rotationX);
+            writer.Write(rotationY);
+            writer.Write(rotationZ);
+            writer.Write(rotationW);
         }
     }
 }

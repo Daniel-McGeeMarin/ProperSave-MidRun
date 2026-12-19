@@ -10,7 +10,7 @@ namespace ProperSave
 {
     public class SaveFileHeader
     {
-        internal static readonly int currentVersion = 1;
+        internal static readonly int currentVersion = 2;
 
         public DateTime SaveDate { get; internal set; }
         public string UserProfileId { get; internal set; }
@@ -21,6 +21,7 @@ namespace ProperSave
         public int Time { get; internal set; }
         public int StageClearCount { get; internal set; }
         public string ContentHash { get; internal set; }
+        public string SaveReason { get; internal set; }
 
         public void FillFromCurrentRun()
         {
@@ -31,6 +32,7 @@ namespace ProperSave
             UserProfileId = LocalUserManager.readOnlyLocalUsersList[0].userProfile.fileName;
             GameMode = Run.instance.gameModeIndex;
             ContentHash = ProperSavePlugin.ContentHash;
+            SaveReason = "StageStart";
             Difficulty = Run.instance.selectedDifficulty;
             SceneName = SceneManager.GetActiveScene().name;
             StageClearCount = Run.instance.stageClearCount;
@@ -77,6 +79,14 @@ namespace ProperSave
             header.Time = reader.ReadInt32();
             header.StageClearCount = reader.ReadInt32();
             header.ContentHash = reader.ReadString();
+            if (version > 1)
+            {
+                header.SaveReason = reader.ReadString();
+            }
+            else
+            {
+                header.SaveReason = "StageStart";
+            }
 
             reader.BaseStream.Seek(endOffset, SeekOrigin.Begin);
             return header;
@@ -108,6 +118,7 @@ namespace ProperSave
             writer.Write(Time);
             writer.Write(StageClearCount);
             writer.Write(ContentHash);
+            writer.Write(SaveReason ?? "StageStart");
 
             var sharedStringsOffset = writer.BaseStream.Position;
             writer.Write(context.SharedStrings.Count);

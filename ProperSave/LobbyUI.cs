@@ -251,8 +251,7 @@ namespace ProperSave
             var difficulty = DifficultyCatalog.GetDifficultyDef(header.Difficulty);
             var time = header.Time;
             var stageClearCount = header.StageClearCount;
-
-            return Language.GetStringFormatted(
+            var description = Language.GetStringFormatted(
                 LanguageConsts.PROPER_SAVE_TOOLTIP_LOAD_DESCRIPTION_BODY,
                 builder.ToString(),
                 stage ? Language.GetString(stage.nameToken) : "",
@@ -260,6 +259,25 @@ namespace ProperSave
                 $"{(time / 60):00}:{(time % 60):00}",
                 difficulty != null ? Language.GetString(difficulty.nameToken) : "",
                 header.ContentHash != ProperSavePlugin.ContentHash ? Language.GetString(LanguageConsts.PROPER_SAVE_TOOLTIP_LOAD_CONTENT_MISMATCH) : "");
+
+            var timeline = SaveFileMetadata.GetTimelineFor(saveMetadata);
+            if (timeline.Count > 0)
+            {
+                var timelineText = new StringBuilder("Save timeline (newest first):\n");
+                for (var i = 0; i < timeline.Count; i++)
+                {
+                    timelineText.Append("  ")
+                        .Append(i + 1)
+                        .Append(". ")
+                        .Append(timeline[i].Header.SaveDate.ToLocalTime().ToString("HH:mm:ss"))
+                        .Append(" ")
+                        .Append(string.IsNullOrEmpty(timeline[i].Header.SaveReason) ? "StageStart" : timeline[i].Header.SaveReason)
+                        .Append("\n");
+                }
+                description += timelineText.ToString();
+            }
+
+            return description;
         }
         #endregion
     }
