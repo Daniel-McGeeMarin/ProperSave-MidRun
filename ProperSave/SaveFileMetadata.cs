@@ -111,8 +111,9 @@ namespace ProperSave
             }
 
             var profile = System.IO.Path.GetFileNameWithoutExtension(LocalUserManager.readOnlyLocalUsersList[0].userProfile.fileName);
+            var allowLegacySeed = ProperSavePlugin.CurrentSave?.Header?.RunSeed == 0;
             return SavesMetadata
-                .Where(el => el.Header.UserProfileId == profile && el.Header.GameMode == Run.instance.gameModeIndex)
+                .Where(el => el.Header.UserProfileId == profile && el.Header.GameMode == Run.instance.gameModeIndex && (el.Header.RunSeed == Run.instance.seed || (allowLegacySeed && el.Header.RunSeed == 0)))
                 .OrderByDescending(el => el.Header.SaveDate)
                 .ToList();
         }
@@ -129,6 +130,7 @@ namespace ProperSave
                 .Where(el =>
                     el.Header.GameMode == selected.Header.GameMode &&
                     el.Header.UserProfileId == selected.Header.UserProfileId &&
+                    (selected.Header.RunSeed == 0 || el.Header.RunSeed == selected.Header.RunSeed) &&
                     el.Header.Users.Length == users.Count &&
                     users.DifferenceCount(el.Header.Users.Select(e => e?.UserId?.Load() ?? default)) == 0)
                 .OrderByDescending(el => el.Header.SaveDate)

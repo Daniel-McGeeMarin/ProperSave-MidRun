@@ -10,7 +10,7 @@ namespace ProperSave
 {
     public class SaveFileHeader
     {
-        internal static readonly int currentVersion = 2;
+        internal static readonly int currentVersion = 3;
 
         public DateTime SaveDate { get; internal set; }
         public string UserProfileId { get; internal set; }
@@ -22,6 +22,7 @@ namespace ProperSave
         public int StageClearCount { get; internal set; }
         public string ContentHash { get; internal set; }
         public string SaveReason { get; internal set; }
+        public ulong RunSeed { get; internal set; }
 
         public void FillFromCurrentRun()
         {
@@ -33,6 +34,7 @@ namespace ProperSave
             GameMode = Run.instance.gameModeIndex;
             ContentHash = ProperSavePlugin.ContentHash;
             SaveReason = "StageStart";
+            RunSeed = Run.instance.seed;
             Difficulty = Run.instance.selectedDifficulty;
             SceneName = SceneManager.GetActiveScene().name;
             StageClearCount = Run.instance.stageClearCount;
@@ -87,6 +89,10 @@ namespace ProperSave
             {
                 header.SaveReason = "StageStart";
             }
+            if (version > 2)
+            {
+                header.RunSeed = reader.ReadUInt64();
+            }
 
             reader.BaseStream.Seek(endOffset, SeekOrigin.Begin);
             return header;
@@ -119,6 +125,7 @@ namespace ProperSave
             writer.Write(StageClearCount);
             writer.Write(ContentHash);
             writer.Write(SaveReason ?? "StageStart");
+            writer.Write(RunSeed);
 
             var sharedStringsOffset = writer.BaseStream.Position;
             writer.Write(context.SharedStrings.Count);

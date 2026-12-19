@@ -192,7 +192,7 @@ namespace ProperSave
 
         private static bool SaveGame(string reason, bool announce)
         {
-            if (!NetworkServer.active || Run.instance == null || saveInProgress || Loading.IsLoading)
+            if (!NetworkServer.active || Run.instance == null || Run.instance.isGameOverServer || saveInProgress || Loading.IsLoading)
             {
                 return false;
             }
@@ -248,24 +248,44 @@ namespace ProperSave
 
         private static void PruneTimeline()
         {
+            var currentHeader = ProperSavePlugin.CurrentSave?.Header;
+            if (currentHeader != null && currentHeader.RunSeed != 0)
+            {
+                foreach (var oldRun in SaveFileMetadata.SavesMetadata
+                    .Where(el => el != ProperSavePlugin.CurrentSave &&
+                        el.Header.UserProfileId == currentHeader.UserProfileId &&
+                        el.Header.GameMode == currentHeader.GameMode &&
+                        el.Header.RunSeed != 0 &&
+                        el.Header.RunSeed != currentHeader.RunSeed)
+                    .ToList())
+                {
+                    DeleteMetadata(oldRun);
+                }
+            }
+
             var keep = Math.Max(1, ProperSavePlugin.MaxTimelineEntries.Value);
             var saves = SaveFileMetadata.GetCurrentRunSaves();
             for (var i = keep; i < saves.Count; i++)
             {
                 var metadata = saves[i];
-                try
+                DeleteMetadata(metadata);
+            }
+        }
+
+        private static void DeleteMetadata(SaveFileMetadata metadata)
+        {
+            try
+            {
+                if (metadata.FilePath.HasValue && ProperSavePlugin.SavesFileSystem.FileExists(metadata.FilePath.Value))
                 {
-                    if (metadata.FilePath.HasValue && ProperSavePlugin.SavesFileSystem.FileExists(metadata.FilePath.Value))
-                    {
-                        ProperSavePlugin.SavesFileSystem.DeleteFile(metadata.FilePath.Value);
-                    }
-                    SaveFileMetadata.Remove(metadata);
+                    ProperSavePlugin.SavesFileSystem.DeleteFile(metadata.FilePath.Value);
                 }
-                catch (Exception ex)
-                {
-                    ProperSavePlugin.InstanceLogger.LogWarning($"Failed to prune save file {metadata.FileName}");
-                    ProperSavePlugin.InstanceLogger.LogError(ex);
-                }
+                SaveFileMetadata.Remove(metadata);
+            }
+            catch (Exception ex)
+            {
+                ProperSavePlugin.InstanceLogger.LogWarning($"Failed to prune save file {metadata.FileName}");
+                ProperSavePlugin.InstanceLogger.LogError(ex);
             }
         }
 

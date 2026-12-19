@@ -50,7 +50,9 @@ namespace ProperSave.SaveData
 
         internal void Apply()
         {
-            var chestStates = chests.ToDictionary(el => el.key, StringComparer.Ordinal);
+            var chestStates = chests
+                .GroupBy(el => el.key, StringComparer.Ordinal)
+                .ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
             foreach (var chest in UnityEngine.Object.FindObjectsOfType<ChestBehavior>())
             {
                 if (!chestStates.TryGetValue(GetObjectKey(chest), out var state))
@@ -71,7 +73,9 @@ namespace ProperSave.SaveData
                 }
             }
 
-            var directorStates = directors.ToDictionary(el => el.key, StringComparer.Ordinal);
+            var directorStates = directors
+                .GroupBy(el => el.key, StringComparer.Ordinal)
+                .ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
             foreach (var sceneDirector in InstanceTracker.GetInstancesList<SceneDirector>())
             {
                 if (directorStates.TryGetValue(DirectorStateData.GetKey(sceneDirector), out var state))
