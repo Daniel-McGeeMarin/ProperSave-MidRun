@@ -60,7 +60,7 @@ namespace ProperSave.SaveData
 
                 if (state.hasRolledPickup)
                 {
-                    chest.currentPickup = UniquePickup.WithPickupIndex(new PickupIndex(state.currentPickup));
+                    chest.currentPickup = new UniquePickup(new PickupIndex(state.currentPickup));
                 }
                 chest.isChestOpened = state.isChestOpened;
                 chest.isChestReset = state.isChestReset;
