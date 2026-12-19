@@ -64,8 +64,8 @@ namespace ProperSave.SaveData
                 {
                     chest.currentPickup = new UniquePickup(new PickupIndex(state.currentPickup));
                 }
-                chest.isChestOpened = state.isChestOpened;
-                chest.isChestReset = state.isChestReset;
+                chest.NetworkisChestOpened = state.isChestOpened;
+                chest.NetworkisChestReset = state.isChestReset;
                 var purchase = chest.GetComponent<PurchaseInteraction>();
                 if (purchase != null)
                 {
