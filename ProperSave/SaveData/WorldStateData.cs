@@ -27,7 +27,7 @@ namespace ProperSave.SaveData
                 data.chests.Add(new ChestStateData
                 {
                     key = GetObjectKey(chest),
-                    currentPickup = (int)chest.currentPickup.pickupIndex,
+                    currentPickup = chest.currentPickup.pickupIndex.value,
                     hasRolledPickup = chest.currentPickup.isValid,
                     isChestOpened = chest.isChestOpened,
                     isChestReset = chest.isChestReset,
@@ -60,7 +60,7 @@ namespace ProperSave.SaveData
 
                 if (state.hasRolledPickup)
                 {
-                    chest.currentPickup = UniquePickup.WithPickupIndex((PickupIndex)state.currentPickup);
+                    chest.currentPickup = UniquePickup.WithPickupIndex(new PickupIndex(state.currentPickup));
                 }
                 chest.isChestOpened = state.isChestOpened;
                 chest.isChestReset = state.isChestReset;
@@ -209,7 +209,7 @@ namespace ProperSave.SaveData
             {
                 kind = reader.ReadPackedInt32(),
                 key = reader.ReadString(),
-                interactableCredit = reader.ReadSingle(),
+                interactableCredit = reader.ReadPackedInt32(),
                 monsterCredit = reader.ReadSingle(),
                 refundedMonsterCredit = reader.ReadSingle(),
                 totalCreditsSpent = reader.ReadSingle(),
@@ -223,7 +223,7 @@ namespace ProperSave.SaveData
             var writer = context.Writer;
             writer.WritePacked(kind);
             writer.Write(key ?? string.Empty);
-            writer.Write(interactableCredit);
+            writer.WritePacked(interactableCredit);
             writer.Write(monsterCredit);
             writer.Write(refundedMonsterCredit);
             writer.Write(totalCreditsSpent);
