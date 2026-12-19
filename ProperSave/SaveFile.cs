@@ -13,7 +13,7 @@ namespace ProperSave
 {
     public class SaveFile
     {
-        internal static readonly int currentVersion = 3;
+        internal static readonly int currentVersion = 4;
 
         public RunData RunData { get; set; }
         public TeamData TeamData { get; set; }
@@ -22,6 +22,7 @@ namespace ProperSave
         public List<PlayerData> PlayersData { get; set; } = new List<PlayerData>();
         public DLC4ProgressionData DLC4ProgressionData { get; set; }
         public KarmaManagerData KarmaManagerData { get; set; }
+        public WorldStateData WorldStateData { get; set; } = new WorldStateData();
 
         [Obsolete("Use TryGetModdedData<T>() or GetModdedData<T>() instead of directly referencing this field")]
         public Dictionary<string, ModdedData> ModdedData { get; set; } = new Dictionary<string, ModdedData>();
@@ -39,6 +40,7 @@ namespace ProperSave
             ArtifactsData = ArtifactsData.Create();
             DLC4ProgressionData = DLC4ProgressionData.Create();
             KarmaManagerData = KarmaManagerData.Create();
+            WorldStateData = WorldStateData.Create();
 
             foreach (var item in PlayerCharacterMasterController.instances) {
                 LostNetworkUser lostUser = null;
@@ -197,6 +199,10 @@ namespace ProperSave
             }
             saveFile.DLC4ProgressionData = DLC4ProgressionData.Read(context);
             saveFile.KarmaManagerData = KarmaManagerData.Read(context);
+            if (version > 3)
+            {
+                saveFile.WorldStateData = ReadWorldStateData(context);
+            }
 
             saveFile.ModdedObjectsData = ReadModdedData(context);
             saveFile.ModdedData = saveFile.ModdedObjectsData.ToDictionary(
@@ -210,6 +216,27 @@ namespace ProperSave
             reader.BaseStream.Seek(endOffset, SeekOrigin.Begin);
 
             return saveFile;
+        }
+
+        private static WorldStateData ReadWorldStateData(ReaderContext context)
+        {
+            var reader = context.Reader;
+            var worldState = new WorldStateData();
+            var chestsCount = reader.ReadPackedInt32();
+            worldState.chests = new List<ChestStateData>(chestsCount);
+            for (var i = 0; i < chestsCount; i++)
+            {
+                worldState.chests.Add(ChestStateData.Read(context));
+            }
+
+            var directorsCount = reader.ReadPackedInt32();
+            worldState.directors = new List<DirectorStateData>(directorsCount);
+            for (var i = 0; i < directorsCount; i++)
+            {
+                worldState.directors.Add(DirectorStateData.Read(context));
+            }
+
+            return worldState;
         }
 
         private static Dictionary<string, object> ReadModdedData(ReaderContext context)
@@ -251,6 +278,22 @@ namespace ProperSave
             }
             DLC4ProgressionData.Write(context);
             KarmaManagerData.Write(context);
+            writer.WritePacked(WorldStateData?.chests?.Count ?? 0);
+            if (WorldStateData?.chests != null)
+            {
+                for (var i = 0; i < WorldStateData.chests.Count; i++)
+                {
+                    WorldStateData.chests[i].Write(context);
+                }
+            }
+            writer.WritePacked(WorldStateData?.directors?.Count ?? 0);
+            if (WorldStateData?.directors != null)
+            {
+                for (var i = 0; i < WorldStateData.directors.Count; i++)
+                {
+                    WorldStateData.directors[i].Write(context);
+                }
+            }
 
             _ = GenericObjectsHelper.GetReferenceIndex(ModdedObjectsData, context);
             GenericObjectsHelper.WriteObjectsData(context);

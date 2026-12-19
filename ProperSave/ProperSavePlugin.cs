@@ -23,9 +23,9 @@ namespace ProperSave
     [BepInPlugin(GUID, Name, Version)]
     public class ProperSavePlugin : BaseUnityPlugin
     {
-        public const string GUID = "com.KingEnderBrine.ProperSave";
-        public const string Name = "Proper Save";
-        public const string Version = "3.1.5";
+        public const string GUID = "com.DanielMcGeeMarin.ProperSaveMidRun";
+        public const string Name = "Proper Save MidRun";
+        public const string Version = "4.0.0";
 
         private static readonly char[] invalidSubDirectoryCharacters = new[] { '\\', '/', '.' };
 
@@ -42,6 +42,8 @@ namespace ProperSave
         internal static ConfigEntry<string> CloudStorageSubDirectory { get; private set; }
         internal static ConfigEntry<string> UserSavesDirectory { get; private set; }
         internal static ConfigEntry<bool> Resilient { get; private set; }
+        internal static ConfigEntry<float> MidStageAutosaveIntervalSeconds { get; private set; }
+        internal static ConfigEntry<int> MaxTimelineEntries { get; private set; }
 
 #pragma warning disable IDE0051
         private void Start()
@@ -53,6 +55,8 @@ namespace ProperSave
             CloudStorageSubDirectory = Config.Bind("Main", "CloudStorageSubDirectory", "", "Sub directory name for cloud storage. Changing it allows to use different save files for different mod profiles.");
             UserSavesDirectory = Config.Bind("Main", "SavesDirectory", "", "Directory where save files will be stored. \"ProperSave\" directory will be created in the directory you have specified. If the directory doesn't exist the default one will be used.");
             Resilient = Config.Bind("Main", "Resilient", true, "Save file type. True - entries from catalogs will be saved by name instead of index, which should have less issue on mod list change, but has bigger save file size. False - the old way, entries from catalogs are saved by index, which works for non-changing mod list, save file size is much lower.");
+            MidStageAutosaveIntervalSeconds = Config.Bind("MidRun", "MidStageAutosaveIntervalSeconds", 90f, "Seconds between host snapshots during a stage. Set to 0 to disable interval snapshots. A snapshot is still taken when the host quits or a player leaves.");
+            MaxTimelineEntries = Config.Bind("MidRun", "MaxTimelineEntries", 8, "Maximum number of recent snapshots kept for the current run. Older entries are removed after a new snapshot is committed.");
 
             RoR2Application.onLoad += () =>
             {

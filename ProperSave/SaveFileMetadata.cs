@@ -25,7 +25,7 @@ namespace ProperSave
 
         internal static List<SaveFileMetadata> SavesMetadata { get; } = new List<SaveFileMetadata>();
 
-        internal void FillMetadataForCurrentLobby()
+        internal void FillMetadataForCurrentLobby(string saveReason)
         {
             ForceLoad = false;
             Header = new SaveFileHeader();
@@ -33,6 +33,7 @@ namespace ProperSave
             BodyOffset = 0;
 
             Header.FillFromCurrentRun();
+            Header.SaveReason = saveReason;
             Body.FillFromCurrentRun();
 
             if (FileName is null)
@@ -49,28 +50,47 @@ namespace ProperSave
         {
             try
             {
-                var users = NetworkUser.readOnlyInstancesList.Select(el => el.id).ToList();
-                if (exceptUser != null)
-                {
-                    users.Remove(exceptUser.id);
-                }
-                if (users.Count == 0)
-                {
-                    return null;
-                }
-                var gameMode = PreGameController.instance ? PreGameController.instance.gameModeIndex : Run.instance ? Run.instance.gameModeIndex : GameModeIndex.Invalid;
-                if (gameMode == GameModeIndex.Invalid)
-                {
-                    return null;
-                }
+                return GetCurrentLobbySaves(exceptUser).FirstOrDefault();
+            }
+            catch (Exception ex)
+            {
+                ProperSavePlugin.InstanceLogger.LogWarning("Couldn't get save metadata for current lobby");
+                ProperSavePlugin.InstanceLogger.LogError(ex.ToString());
+                return null;
+            }
+        }
 
-                if (users.Count == 1)
-                {
-                    var profile = System.IO.Path.GetFileNameWithoutExtension(LocalUserManager.readOnlyLocalUsersList[0].userProfile.fileName);
-                    return SavesMetadata.FirstOrDefault(el => el.Header.UserProfileId == profile && el.Header.Users.Length == 1 && el.Header.GameMode == gameMode);
-                }
+        internal static List<SaveFileMetadata> GetCurrentLobbySaves(NetworkUser exceptUser = null)
+        {
+            var users = NetworkUser.readOnlyInstancesList.Select(el => el.id).ToList();
+            if (exceptUser != null)
+            {
+                users.Remove(exceptUser.id);
+            }
+            if (users.Count == 0)
+            {
+                return new List<SaveFileMetadata>();
+            }
 
-                return SavesMetadata.FirstOrDefault(el =>
+            var gameMode = PreGameController.instance ? PreGameController.instance.gameModeIndex : Run.instance ? Run.instance.gameModeIndex : GameModeIndex.Invalid;
+            if (gameMode == GameModeIndex.Invalid)
+            {
+                return new List<SaveFileMetadata>();
+            }
+
+            IEnumerable<SaveFileMetadata> matching;
+            if (users.Count == 1)
+            {
+                if (LocalUserManager.readOnlyLocalUsersList.Count == 0)
+                {
+                    return new List<SaveFileMetadata>();
+                }
+                var profile = System.IO.Path.GetFileNameWithoutExtension(LocalUserManager.readOnlyLocalUsersList[0].userProfile.fileName);
+                matching = SavesMetadata.Where(el => el.Header.UserProfileId == profile && el.Header.Users.Length == 1 && el.Header.GameMode == gameMode);
+            }
+            else
+            {
+                matching = SavesMetadata.Where(el =>
                 {
                     if (el.Header.Users.Length != users.Count || el.Header.GameMode != gameMode)
                     {
@@ -79,12 +99,42 @@ namespace ProperSave
                     return users.DifferenceCount(el.Header.Users.Select(e => e?.UserId?.Load() ?? default)) == 0;
                 });
             }
-            catch (Exception ex)
+
+            return matching.OrderByDescending(el => el.Header.SaveDate).ToList();
+        }
+
+        internal static List<SaveFileMetadata> GetCurrentRunSaves()
+        {
+            if (Run.instance == null || LocalUserManager.readOnlyLocalUsersList.Count == 0)
             {
-                ProperSavePlugin.InstanceLogger.LogWarning("Couldn't get save metadata for current lobby");
-                ProperSavePlugin.InstanceLogger.LogError(ex.ToString());
-                return null;
+                return new List<SaveFileMetadata>();
             }
+
+            var profile = System.IO.Path.GetFileNameWithoutExtension(LocalUserManager.readOnlyLocalUsersList[0].userProfile.fileName);
+            var allowLegacySeed = ProperSavePlugin.CurrentSave?.Header?.RunSeed == 0;
+            return SavesMetadata
+                .Where(el => el.Header.UserProfileId == profile && el.Header.GameMode == Run.instance.gameModeIndex && (el.Header.RunSeed == Run.instance.seed || (allowLegacySeed && el.Header.RunSeed == 0)))
+                .OrderByDescending(el => el.Header.SaveDate)
+                .ToList();
+        }
+
+        internal static List<SaveFileMetadata> GetTimelineFor(SaveFileMetadata selected)
+        {
+            if (selected?.Header == null)
+            {
+                return new List<SaveFileMetadata>();
+            }
+
+            var users = selected.Header.Users.Select(el => el?.UserId?.Load() ?? default).ToList();
+            return SavesMetadata
+                .Where(el =>
+                    el.Header.GameMode == selected.Header.GameMode &&
+                    el.Header.UserProfileId == selected.Header.UserProfileId &&
+                    (selected.Header.RunSeed == 0 || el.Header.RunSeed == selected.Header.RunSeed) &&
+                    el.Header.Users.Length == users.Count &&
+                    users.DifferenceCount(el.Header.Users.Select(e => e?.UserId?.Load() ?? default)) == 0)
+                .OrderByDescending(el => el.Header.SaveDate)
+                .ToList();
         }
 
         internal static void PopulateSavesMetadata()
@@ -126,6 +176,16 @@ namespace ProperSave
             }
 
             SavesMetadata.Insert(0, metadata);
+        }
+
+        internal static void Add(SaveFileMetadata metadata)
+        {
+            SavesMetadata.Insert(0, metadata);
+        }
+
+        internal static void Remove(SaveFileMetadata metadata)
+        {
+            SavesMetadata.Remove(metadata);
         }
 
         internal void Write(bool resilient)

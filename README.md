@@ -1,49 +1,50 @@
-# Description
-Saves your progress at the start of each stage. You can leave run as soon as the stage started.
-Only 1 save file for each profile for a singleplayer. If you die, the save will be deleted.
+# ProperSave MidRun
 
-# Multiplayer support
-Only the host must have this mod for it to work.
-A `Load` button will be active if you are host and was found suitable save file (if save file has the same set of players as in the current lobby).
+A BepInEx mod for **Risk of Rain 2** that keeps a small, host-owned timeline of run snapshots. It is based on [KingEnderBrine's ProperSave](https://github.com/KingEnderBrine/-RoR2-ProperSave), the actively maintained open-source save mod used by the Risk of Rain 2 community.
 
-# Game modes support
-Each game mode (`Classic`, `Eclipse`, `Simulacrum`) has it's own save files, so that you can switch between game modes and not losing your progress.
+## What is saved
 
-# Config options
+- Player inventories, equipment, money, stats, loadouts, and body positions.
+- Chest state, including opened and unavailable chests and any pickup already rolled for an unopened chest.
+- Scene director interactable credits.
+- Combat director monster credits, spawn timer, refunded credits, credits spent, and wave spawn count.
+- Existing ProperSave run, artifact, DLC, and modded data.
 
-* `UseCloudStorage` - Store files in Steam/EpicGames cloud. Enabling this feature would not preserve current saves and disabling it wouldn't clear the cloud.
-* `CloudStorageSubDirectory` - Sub directory name for cloud storage. Changing it allows to use different save files for different mod profiles.
-* `SavesDirectory` - Directory where save files will be stored. "ProperSave" directory will be created in the directory you have specified. If the directory doesn't exist the default one will be used.
-* `Resilient` - Save file type. True - entries from catalogs will be saved by name instead of index, which should have less issue on mod list change, but has bigger save file size. False - the old way, entries from catalogs are saved by index, which works for non-changing mod list, save file size is much lower.
+Enemy transforms are intentionally not saved. The stage is regenerated on load, so exact monster positions are not replayed. Director budgets are restored after scene population to keep future spawning bounded and avoid credit inflation after repeated loads.
 
-# For mod developers
-#### Saving
-To save data you need to subscribe to `ProperSave.SaveFile.OnGatherSaveData`. It will be called every time the game is saved (this happens on `RoR2.Stage.onStageStartGlobal`) to gather info from mods that needs to be saved. You can add any value with any key, but remember that other mods can do the same thing, so keep keys unique (maybe add a mod name in front or something). 
-I would suggest adding only one object per mod.
-Here is some info about serialization:
+## Save timeline
 
-* Only public properties/fields will be serialized. Properties must have both `get` and `set` available.
-* You can add `[IgnoreDataMember]` attribute from `System.Runtime.Serialization` to specify that this public property/field should be ignored on serialization.
-* Any collection type should be supported.
-* Cyclic references are allowed and will be properly handled.
+The host writes a snapshot in these cases:
 
-#### Loading
-Once save file is loaded you can get data you've previously saved and apply it anytime you want. Here are some things that will help you with that:
+- At the start of each stage.
+- Every 90 seconds by default while a stage is active.
+- Immediately before the host quits.
+- Immediately before a network player leaves, while that player's master and inventory are still available.
 
-* `ProperSave.Loading.IsLoading` - you can use this to check if the `ProperSave` is loading.
-* `ProperSave.Loading.FirstRunStage` - you can use this to check if run is starting. Is set to `true` on `RoR2.Run.Start`, is set to `false` on `RoR2.Stage.onStageStartGlobal`
-* `ProperSave.Loading.OnLoadingStarted` - event, fired when `IsLoading` set to true (this happens after save file is loaded into memory, before run started).
-* `ProperSave.Loading.OnLoadingEnded` - event, fired when `IsLoading` set to false (this happens after `RoR2.KarmaManager.Start` because this is the last step of loading process).
-* `ProperSave.Loading.CurrentSave` - current save file, you can access it after `OnLoadingStarted`. Will be overwritten every time game is saved.
-* `CurrentSave.GetModdedData<Type>("")` - use this method to get data that you've saved.
-* `CurrentSave.TryGetModdedData<Type>("")` - use this method to get data that you've saved or null if there is nothing saved with that key.
-* `ProperSave.Data` - under this namespace you can find classes used to save some of vanilla data. 
+The most recent eight snapshots are retained by default. The load tooltip and quit confirmation dialog show the timeline with local timestamps and save reasons. The server console command `ps_save_timeline` prints the same timeline.
 
-# Console commands
-* `ps_force_load {path}` - loads save from specified file ignoring user identifier. For debug purposes only. The file is not deleted on game over, saving is disabled in a run started with this command.
+Only the host writes snapshots. Clients do not create competing save files. A run's timeline is removed when the run ends.
 
-# Known issues
-I tried to save all necessary data so that when you load the game would continue as it should have been without saving.
+## Multiplayer support
 
-- Minions would respawn at different positions each time you load the same save file. It's not big of an issue, and there is nothing I can do about it.
-- I've not tested this mod much with achievements unlocking, but for most cases, it should be working as intended. 
+Only the host needs this mod. A load button is active when the host is in a lobby with the same player set as a compatible snapshot. A snapshot taken before a player leaves remains visible in the host's timeline, but it will only be loadable when the same player set is present.
+
+## Config options
+
+The original ProperSave options remain available.
+
+- `MidRun/MidStageAutosaveIntervalSeconds` controls interval snapshots. Set it to `0` to disable interval snapshots while retaining quit and player-leave snapshots.
+- `MidRun/MaxTimelineEntries` controls snapshot retention. At least one entry is always kept.
+- `UseCloudStorage`, `CloudStorageSubDirectory`, `SavesDirectory`, and `Resilient` retain their original behavior.
+
+## Building
+
+Requires the .NET 6 SDK and a Risk of Rain 2 install with BepInEx 5.4.1905 or later.
+
+```powershell
+.\package.ps1 -GameDir "D:\SteamLibrary\steamapps\common\Risk of Rain 2"
+```
+
+## License
+
+MIT, see [LICENSE](LICENSE).

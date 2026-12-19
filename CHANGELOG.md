@@ -1,3 +1,7 @@
+**4.0.0**
+* Added bounded mid-stage autosaves and a host-visible save timeline.
+* Restored player positions, chest state, and director budgets without saving enemy transforms.
+
 **3.1.5**
 * Minor fix when using `set_scene` command from `DebugToolkit` on a first stage after starting the game, thanks `Phreel`.
 
